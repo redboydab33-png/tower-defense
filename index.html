@@ -9,12 +9,27 @@
 <body>
   <div id="app">
     <div id="crosshair"></div>
+
+    <!-- IN-GAME HUD -->
     <div id="hud" class="hidden">
-      <div class="hud-box">CASH: <span id="uiCash" class="val-cash">200</span></div>
-      <div class="hud-box">HP: <span id="uiHp" class="val-hp">100</span></div>
-      <div class="hud-box">WAVE: <span id="uiWave" class="val-wave">1 / 5</span></div>
-      <div class="hud-box">TOWERS: <span id="uiTowers" class="val-towers">0 / 15</span></div>
+      <div class="xp-hud-box">
+        <div class="xp-header">
+          <span class="val-lvl">LVL <span id="uiLevel">1</span></span>
+          <span id="uiXpText" class="xp-numbers">0 / 100 XP</span>
+        </div>
+        <div class="xp-bar-bg">
+          <div id="uiXpFill" class="xp-bar-fill"></div>
+        </div>
+      </div>
+
+      <div class="hud-stats-group">
+        <div class="hud-box">CASH: $<span id="uiCash" class="val-cash">200</span></div>
+        <div class="hud-box">HP: <span id="uiHp" class="val-hp">100</span></div>
+        <div class="hud-box">WAVE: <span id="uiWave" class="val-wave">1 / 5</span></div>
+        <div class="hud-box">TOWERS: <span id="uiTowers" class="val-towers">0 / 15</span></div>
+      </div>
     </div>
+
     <div id="buildPrompt"></div>
     <div id="waveBanner"></div>
 
@@ -23,37 +38,60 @@
       <div class="panel">
         <h1 class="title">NEON TOWER DEFENSE</h1>
         <p class="subtitle">3D Retro-Futuristic Strategy & Action</p>
+
+        <!-- PLAYER PROFILE / XP BAR -->
+        <div class="profile-bar">
+          <div class="profile-top">
+            <span class="val-lvl">LEVEL <span id="menuLevel">1</span></span>
+            <span class="val-coins">COINS: <span id="menuCoins">100</span></span>
+          </div>
+          <div class="xp-bar-bg">
+            <div id="menuXpFill" class="xp-bar-fill"></div>
+          </div>
+          <div id="menuXpText" class="xp-subtext">0 / 100 XP</div>
+        </div>
         
         <div class="instructions">
           <strong>CONTROLS:</strong><br>
           • Move: <span class="kbd">W</span> <span class="kbd">A</span> <span class="kbd">S</span> <span class="kbd">D</span><br>
           • Look: Move Mouse (Click canvas to lock cursor)<br>
-          • Shoot: Left-Click<br>
-          • Build Tower: <span class="kbd">E</span> or Right-Click ($50)
+          • Shoot: Left-Click  |  Build Tower: <span class="kbd">E</span> or Right-Click
         </div>
 
         <button id="btnStart" class="btn-play">PLAY GAME</button>
-        <button id="btnOpenStore" class="btn-play btn-store">TOWER INVENTORY & STORE</button>
+        <div class="menu-btn-row">
+          <button id="btnOpenInventory" class="btn-play btn-inv">INVENTORY</button>
+          <button id="btnOpenStore" class="btn-play btn-store">ITEM STORE</button>
+        </div>
       </div>
     </div>
 
-    <!-- STORE / INVENTORY MENU -->
-    <div id="storeMenu" class="overlay hidden">
-      <div class="panel">
-        <h1 class="title">TOWER INVENTORY</h1>
-        <p class="subtitle">Equip your defenses before battle</p>
+    <!-- INVENTORY MENU (SEPARATE UI) -->
+    <div id="inventoryMenu" class="overlay hidden">
+      <div class="panel panel-inv">
+        <h1 class="title title-inv">MY INVENTORY</h1>
+        <p class="subtitle">Select a tower to equip for battle</p>
         
-        <div class="inventory-container">
-          <div class="inventory-grid">
-            <div id="cardNoobie" class="tower-card active">
-              <div class="tower-name">NOOBIE TOWER</div>
-              <div class="tower-stats">Cost: $50<br>Range: 5.5<br>Dmg: 7 / shot</div>
-              <button id="btnEquipNoobie" class="btn-equip equipped">EQUIPPED</button>
-            </div>
-          </div>
+        <div class="grid-container">
+          <div id="inventoryGrid" class="card-grid"></div>
         </div>
 
-        <button id="btnBackToMenu" class="btn-play">BACK TO MAIN MENU</button>
+        <button id="btnBackFromInv" class="btn-play btn-inv">BACK</button>
+      </div>
+    </div>
+
+    <!-- STORE MENU (SEPARATE UI) -->
+    <div id="storeMenu" class="overlay hidden">
+      <div class="panel panel-store">
+        <h1 class="title title-store">TOWER STORE</h1>
+        <p class="subtitle">Unlock new towers using your Coins</p>
+        <div class="store-balance">YOUR BALANCE: <span id="storeCoins" class="val-coins">100</span> COINS</div>
+        
+        <div class="grid-container">
+          <div id="storeGrid" class="card-grid"></div>
+        </div>
+
+        <button id="btnBackFromStore" class="btn-play btn-store">BACK</button>
       </div>
     </div>
 
@@ -63,9 +101,13 @@
         <h1 class="title">WAVE CLEARED</h1>
         <p id="intermissionSubtitle" class="subtitle">Prepare for the next wave.</p>
         <div class="stats-box">
-          Cash Available: <span id="intCash" class="cash">$200</span>  |  Base HP: <span id="intHp" class="hp">100 / 100</span>
+          Match Cash: <span id="intCash" class="cash">$200</span>  |  Base HP: <span id="intHp" class="hp">100 / 100</span>
         </div>
         <button id="btnNextWave" class="btn-play">START NEXT WAVE</button>
+        <div class="menu-btn-row">
+          <button id="btnIntInventory" class="btn-play btn-inv">INVENTORY</button>
+          <button id="btnIntStore" class="btn-play btn-store">ITEM STORE</button>
+        </div>
       </div>
     </div>
 
