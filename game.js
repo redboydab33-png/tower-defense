@@ -1,4 +1,4 @@
-(() => {
+((() => {
   'use strict';
 
   // --- AUDIO SYSTEM ---
@@ -21,10 +21,164 @@
     towerShoot: () => playSound(800, 400, 0.08, 'square', 0.04),
     hit: () => playSound(1200, 1600, 0.05, 'triangle', 0.08),
     build: () => playSound(300, 800, 0.15, 'sine', 0.1),
+    buy: () => { playSound(500, 900, 0.1, 'sine', 0.12); setTimeout(()=>playSound(900, 1200, 0.15, 'sine', 0.12), 100); },
     error: () => playSound(200, 150, 0.15, 'sawtooth', 0.1),
     baseDamage: () => playSound(150, 50, 0.4, 'sawtooth', 0.2),
+    levelUp: () => { playSound(400, 800, 0.15, 'triangle', 0.12); setTimeout(()=>playSound(600, 1200, 0.25, 'triangle', 0.12), 150); },
     waveStart: () => { playSound(400, 600, 0.2, 'triangle', 0.1); setTimeout(()=>playSound(600, 800, 0.3, 'triangle', 0.1), 200); }
   };
+
+  // --- TOWER CATALOG ---
+  const TOWER_TYPES = {
+    NOOBIE: {
+      id: 'NOOBIE',
+      name: 'NOOBIE TOWER',
+      buildCost: 50,
+      storePrice: 0,
+      range: 5.5,
+      damage: 7,
+      fireRate: 0.55,
+      color: '#38ff9c',
+      desc: 'Build: $50 | Range: 5.5<br>Dmg: 7 | Speed: Normal'
+    },
+    SNIPER: {
+      id: 'SNIPER',
+      name: 'SNIPER TOWER',
+      buildCost: 100,
+      storePrice: 100,
+      range: 11.0,
+      damage: 38,
+      fireRate: 1.4,
+      color: '#00f0ff',
+      desc: 'Build: $100 | Range: 11.0<br>Dmg: 38 | Long Range'
+    },
+    RAPID: {
+      id: 'RAPID',
+      name: 'RAPID BLASTER',
+      buildCost: 125,
+      storePrice: 200,
+      range: 4.5,
+      damage: 5,
+      fireRate: 0.18,
+      color: '#ff3385',
+      desc: 'Build: $125 | Range: 4.5<br>Dmg: 5 | Ultra Fast Fire'
+    }
+  };
+
+  // --- PLAYER PROGRESSION (XP, LEVEL, COINS, INVENTORY) ---
+  let playerProfile = {
+    level: 1,
+    xp: 0,
+    maxXp: 100,
+    coins: 100,
+    ownedTowers: ['NOOBIE'],
+    equippedTower: 'NOOBIE'
+  };
+
+  try {
+    const saved = localStorage.getItem('neonTD_profile');
+    if (saved) playerProfile = { ...playerProfile, ...JSON.parse(saved) };
+  } catch (e) {}
+
+  function saveProfile() {
+    try { localStorage.setItem('neonTD_profile', JSON.stringify(playerProfile)); } catch (e) {}
+  }
+
+  function addXP(amount) {
+    playerProfile.xp += amount;
+    let leveledUp = false;
+    while (playerProfile.xp >= playerProfile.maxXp) {
+      playerProfile.xp -= playerProfile.maxXp;
+      playerProfile.level++;
+      playerProfile.maxXp = Math.floor(playerProfile.maxXp * 1.35);
+      playerProfile.coins += 50;
+      leveledUp = true;
+    }
+    if (leveledUp) {
+      sfx.levelUp();
+      showBanner(`LEVEL UP! LEVEL ${playerProfile.level} (+50 COINS)`, '3s');
+    }
+    saveProfile();
+    updateProfileUI();
+  }
+
+  function updateProfileUI() {
+    const pct = Math.min(100, (playerProfile.xp / playerProfile.maxXp) * 100);
+    // In-game HUD
+    document.getElementById('uiLevel').textContent = playerProfile.level;
+    document.getElementById('uiXpText').textContent = `${playerProfile.xp} / ${playerProfile.maxXp} XP`;
+    document.getElementById('uiXpFill').style.width = `${pct}%`;
+    // Main Menu
+    document.getElementById('menuLevel').textContent = playerProfile.level;
+    document.getElementById('menuCoins').textContent = playerProfile.coins;
+    document.getElementById('menuXpText').textContent = `${playerProfile.xp} / ${playerProfile.maxXp} XP`;
+    document.getElementById('menuXpFill').style.width = `${pct}%`;
+    // Store Menu
+    document.getElementById('storeCoins').textContent = playerProfile.coins;
+  }
+
+  // --- RENDER INVENTORY & STORE UIS ---
+  function renderInventory() {
+    const grid = document.getElementById('inventoryGrid');
+    grid.innerHTML = '';
+    for (const id of playerProfile.ownedTowers) {
+      const t = TOWER_TYPES[id];
+      if (!t) continue;
+      const isEquipped = playerProfile.equippedTower === id;
+      const card = document.createElement('div');
+      card.className = `tower-card ${isEquipped ? 'equipped-card' : ''}`;
+      card.innerHTML = `
+        <div class="tower-name" style="color:${t.color}">${t.name}</div>
+        <div class="tower-stats">${t.desc}</div>
+        <button class="btn-card ${isEquipped ? 'btn-equip-active' : 'btn-equip-ready'}">
+          ${isEquipped ? 'EQUIPPED' : 'EQUIP'}
+        </button>
+      `;
+      card.querySelector('button').addEventListener('click', () => {
+        if (playerProfile.equippedTower !== id) {
+          playerProfile.equippedTower = id;
+          saveProfile();
+          sfx.hit();
+          renderInventory();
+        }
+      });
+      grid.appendChild(card);
+    }
+  }
+
+  function renderStore() {
+    updateProfileUI();
+    const grid = document.getElementById('storeGrid');
+    grid.innerHTML = '';
+    for (const id of Object.keys(TOWER_TYPES)) {
+      const t = TOWER_TYPES[id];
+      if (t.storePrice === 0) continue; // Starter tower isn't sold in store
+      const owned = playerProfile.ownedTowers.includes(id);
+      const canAfford = playerProfile.coins >= t.storePrice;
+
+      const card = document.createElement('div');
+      card.className = 'tower-card store-card';
+      card.innerHTML = `
+        <div class="tower-name" style="color:${t.color}">${t.name}</div>
+        <div class="tower-stats">${t.desc}</div>
+        <button class="btn-card ${owned ? 'btn-owned' : 'btn-buy'}" ${(!owned && !canAfford) ? 'disabled' : ''}>
+          ${owned ? 'OWNED' : `BUY (${t.storePrice} COINS)`}
+        </button>
+      `;
+      if (!owned && canAfford) {
+        card.querySelector('button').addEventListener('click', () => {
+          if (playerProfile.coins >= t.storePrice && !playerProfile.ownedTowers.includes(id)) {
+            playerProfile.coins -= t.storePrice;
+            playerProfile.ownedTowers.push(id);
+            saveProfile();
+            sfx.buy();
+            renderStore();
+          }
+        });
+      }
+      grid.appendChild(card);
+    }
+  }
 
   // --- MAP & PATH (24x24) ---
   const MAP_SIZE = 24;
@@ -35,7 +189,7 @@
     "100000000200000000000001",
     "100000000222222200000001",
     "100000000000000200000001",
-    "100022222222000200000001",
+    "100022222222200200000001",
     "100020000002000200000001",
     "100020000002222200000001",
     "100020000000000000000001",
@@ -82,8 +236,8 @@
   const ctx = canvas.getContext('2d');
   
   let state = 'MENU', lastTime = 0;
+  let previousMenu = 'START';
   const MAX_TOWERS = 15;
-  let equippedTower = 'NOOBIE';
   
   const game = {
     cash: 200, hp: 100, wave: 1, maxWaves: 5,
@@ -117,6 +271,7 @@
     uiCash.textContent = game.cash;
     uiHp.textContent = Math.max(0, game.hp);
     uiTowers.textContent = `${game.towers.length} / ${MAX_TOWERS}`;
+    updateProfileUI();
   }
 
   function startWave(w) {
@@ -133,14 +288,14 @@
   }
 
   function spawnEnemy(type) {
-    let hp = 40, speed = 2.0, color = '#ff3385', reward = 10, scale = 0.5;
-    if (type === 'FAST') { hp = 25; speed = 3.8; color = '#fff200'; reward = 12; scale = 0.35; }
-    if (type === 'TANK') { hp = 180; speed = 1.2; color = '#00f0ff'; reward = 30; scale = 0.7; }
+    let hp = 40, speed = 2.0, color = '#ff3385', reward = 10, xpReward = 12, scale = 0.5;
+    if (type === 'FAST') { hp = 25; speed = 3.8; color = '#fff200'; reward = 12; xpReward = 15; scale = 0.35; }
+    if (type === 'TANK') { hp = 180; speed = 1.2; color = '#00f0ff'; reward = 30; xpReward = 35; scale = 0.7; }
     if (game.wave === 5) hp *= 1.2; 
 
     game.enemies.push({
       x: PATH_WAYPOINTS[0].x, y: PATH_WAYPOINTS[0].y,
-      hp, maxHp: hp, speed, color, reward, scale,
+      hp, maxHp: hp, speed, color, reward, xpReward, scale,
       wpIdx: 1, hitFlash: 0
     });
   }
@@ -153,15 +308,23 @@
   }
 
   function buildTower(tx, ty) {
+    const tStats = TOWER_TYPES[playerProfile.equippedTower] || TOWER_TYPES.NOOBIE;
     if (game.towers.length >= MAX_TOWERS) { sfx.error(); return; }
-    if (game.cash < 50) { sfx.error(); return; }
+    if (game.cash < tStats.buildCost) { sfx.error(); return; }
     const key = `${tx},${ty}`;
     if (PATH_TILES[key] || game.towers.find(tw => tw.tx === tx && tw.ty === ty) || WORLD[ty]?.[tx] === 1) { sfx.error(); return; } 
     
-    game.cash -= 50;
+    game.cash -= tStats.buildCost;
     sfx.build();
-    game.towers.push({ tx, ty, x: tx+0.5, y: ty+0.5, cooldown: 0, range: 5.5, damage: 7, fireRate: 0.55 });
-    spawnParticles(tx+0.5, ty+0.5, '#38ff9c', 15);
+    game.towers.push({
+      tx, ty, x: tx+0.5, y: ty+0.5,
+      cooldown: 0,
+      range: tStats.range,
+      damage: tStats.damage,
+      fireRate: tStats.fireRate,
+      color: tStats.color
+    });
+    spawnParticles(tx+0.5, ty+0.5, tStats.color, 15);
     updateHUD();
   }
 
@@ -219,7 +382,10 @@
   }
 
   function killEnemy(e) {
-    spawnParticles(e.x, e.y, e.color, 15); game.cash += e.reward; updateHUD();
+    spawnParticles(e.x, e.y, e.color, 15);
+    game.cash += e.reward;
+    addXP(e.xpReward);
+    updateHUD();
     game.enemies = game.enemies.filter(en => en !== e);
   }
 
@@ -227,6 +393,7 @@
     game.hp -= dmg; updateHUD(); sfx.baseDamage(); game.shake = 10;
     if (game.hp <= 0) {
       state = 'GAMEOVER';
+      buildPrompt.style.display = 'none';
       document.getElementById('endTitle').textContent = 'DEFEAT';
       document.getElementById('endTitle').style.background = '#ff3385';
       document.getElementById('endTitle').style.webkitTextFillColor = 'transparent';
@@ -256,6 +423,7 @@
     const bx = Math.floor(p.x + Math.cos(p.angle) * 1.5);
     const by = Math.floor(p.y + Math.sin(p.angle) * 1.5);
     const key = `${bx},${by}`;
+    const tStats = TOWER_TYPES[playerProfile.equippedTower] || TOWER_TYPES.NOOBIE;
     
     buildPrompt.style.display = 'block';
     if (game.towers.length >= MAX_TOWERS) {
@@ -263,22 +431,27 @@
     } else if (PATH_TILES[key] || WORLD[by]?.[bx] === 1 || game.towers.find(tw=>tw.tx===bx&&tw.ty===by)) {
       buildPrompt.classList.add('invalid'); buildPrompt.textContent = 'CANNOT BUILD HERE (Check Radar & Path)';
     } else {
-      buildPrompt.classList.remove('invalid'); buildPrompt.textContent = `[E] / Right-Click to Build ${equippedTower} ($50)`;
+      buildPrompt.classList.remove('invalid'); buildPrompt.textContent = `[E] / Right-Click to Build ${tStats.name} ($${tStats.buildCost})`;
     }
 
     if (game.spawnQueue.length > 0) {
       game.spawnTimer -= dt;
       if (game.spawnTimer <= 0) { spawnEnemy(game.spawnQueue.shift()); game.spawnTimer = WAVES[game.wave-1].rate; }
     } else if (game.enemies.length === 0) {
+      buildPrompt.style.display = 'none';
+      const waveCoins = 25 * game.wave;
+      playerProfile.coins += waveCoins;
+      addXP(50 * game.wave);
+
       if (game.wave >= game.maxWaves) {
         state = 'GAMEOVER'; document.getElementById('endTitle').textContent = 'VICTORY';
         document.getElementById('endTitle').style.background = 'linear-gradient(90deg, #00f0ff, #fff, #38ff9c)';
         document.getElementById('endTitle').style.webkitTextFillColor = 'transparent';
-        document.getElementById('endStats').textContent = `All 5 Waves Cleared! Cash Left: $${game.cash}`;
+        document.getElementById('endStats').textContent = `All 5 Waves Cleared! Earned +${waveCoins} Coins!`;
         document.getElementById('endMenu').classList.remove('hidden'); if(document.exitPointerLock) document.exitPointerLock();
       } else {
         state = 'INTERMISSION';
-        document.getElementById('intermissionSubtitle').textContent = `Wave ${game.wave} Cleared!`;
+        document.getElementById('intermissionSubtitle').textContent = `Wave ${game.wave} Cleared! (+${waveCoins} Coins & +${50 * game.wave} XP)`;
         document.getElementById('intCash').textContent = `$${game.cash}`;
         document.getElementById('intHp').textContent = `${Math.max(0, game.hp)} / 100`;
         document.getElementById('intermissionMenu').classList.remove('hidden');
@@ -306,8 +479,8 @@
         }
         if (target) {
           t.cooldown = t.fireRate; sfx.towerShoot(); target.hp -= t.damage; target.hitFlash = 0.1;
-          game.projectiles.push({x1: t.x, y1: t.y, x2: target.x, y2: target.y, color: '#38ff9c', life: 0.1});
-          spawnParticles(target.x, target.y, '#38ff9c', 4);
+          game.projectiles.push({x1: t.x, y1: t.y, x2: target.x, y2: target.y, color: t.color, life: 0.1});
+          spawnParticles(target.x, target.y, t.color, 4);
           if (target.hp <= 0) killEnemy(target);
         }
       }
@@ -443,9 +616,10 @@
         ctx.fillStyle = '#000'; ctx.fillRect(dx+sw*0.2, dy+sh*0.2, sw*0.6, sh*0.2); 
         ctx.fillStyle = '#000'; ctx.fillRect(dx, dy-10, sw, 5); ctx.fillStyle = '#ff3385'; ctx.fillRect(dx, dy-10, sw*(e.hp/e.maxHp), 5);
       } else if (sp.type === 'TOWER') {
-        const sh = size * 0.6, sw = sh * 0.4, dx = scX - sw/2 + shakeX, dy = horizon - sh/2 + size*0.2;
-        ctx.fillStyle = 'rgba(0, 50, 100, 0.9)'; ctx.fillRect(dx, dy, sw, sh); ctx.strokeStyle = '#38ff9c'; ctx.lineWidth = 2; ctx.strokeRect(dx, dy, sw, sh);
-        ctx.fillStyle = '#38ff9c'; ctx.fillRect(dx+sw/4, dy+sh/4, sw/2, sh/2);
+        const t = sp.o, sh = size * 0.6, sw = sh * 0.4, dx = scX - sw/2 + shakeX, dy = horizon - sh/2 + size*0.2;
+        ctx.fillStyle = 'rgba(0, 30, 60, 0.9)'; ctx.fillRect(dx, dy, sw, sh);
+        ctx.strokeStyle = t.color; ctx.lineWidth = 2; ctx.strokeRect(dx, dy, sw, sh);
+        ctx.fillStyle = t.color; ctx.fillRect(dx+sw/4, dy+sh/4, sw/2, sh/2);
       } else if (sp.type === 'PARTICLE') {
         const sz = Math.max(2, size * 0.05); ctx.fillStyle = sp.o.color; ctx.fillRect(scX - sz/2 + shakeX, horizon - sz/2, sz, sz);
       }
@@ -479,8 +653,10 @@
       }
     }
 
-    ctx.fillStyle = '#38ff9c';
-    for (const t of game.towers) ctx.fillRect(pad + t.tx*cell, pad + t.ty*cell, cell, cell);
+    for (const t of game.towers) {
+      ctx.fillStyle = t.color;
+      ctx.fillRect(pad + t.tx*cell, pad + t.ty*cell, cell, cell);
+    }
 
     ctx.fillStyle = '#ff3385';
     for (const e of game.enemies) { ctx.beginPath(); ctx.arc(pad + e.x*cell, pad + e.y*cell, cell*0.4, 0, Math.PI*2); ctx.fill(); }
@@ -511,34 +687,47 @@
     }
   }
 
-  // --- BUTTONS & MENUS ---
-
-  // Main Menu to Store
-  document.getElementById('btnOpenStore').addEventListener('click', () => {
+  // --- BUTTONS & MENU NAVIGATION ---
+  function openInventoryFrom(source) {
     initAudio();
+    previousMenu = source;
+    renderInventory();
     document.getElementById('startMenu').classList.add('hidden');
+    document.getElementById('intermissionMenu').classList.add('hidden');
+    document.getElementById('inventoryMenu').classList.remove('hidden');
+  }
+
+  function openStoreFrom(source) {
+    initAudio();
+    previousMenu = source;
+    renderStore();
+    document.getElementById('startMenu').classList.add('hidden');
+    document.getElementById('intermissionMenu').classList.add('hidden');
     document.getElementById('storeMenu').classList.remove('hidden');
+  }
+
+  document.getElementById('btnOpenInventory').addEventListener('click', () => openInventoryFrom('START'));
+  document.getElementById('btnOpenStore').addEventListener('click', () => openStoreFrom('START'));
+  document.getElementById('btnIntInventory').addEventListener('click', () => openInventoryFrom('INTERMISSION'));
+  document.getElementById('btnIntStore').addEventListener('click', () => openStoreFrom('INTERMISSION'));
+
+  document.getElementById('btnBackFromInv').addEventListener('click', () => {
+    document.getElementById('inventoryMenu').classList.add('hidden');
+    if (previousMenu === 'INTERMISSION') document.getElementById('intermissionMenu').classList.remove('hidden');
+    else document.getElementById('startMenu').classList.remove('hidden');
   });
 
-  // Store Back to Main Menu
-  document.getElementById('btnBackToMenu').addEventListener('click', () => {
+  document.getElementById('btnBackFromStore').addEventListener('click', () => {
     document.getElementById('storeMenu').classList.add('hidden');
-    document.getElementById('startMenu').classList.remove('hidden');
-  });
-
-  // Equip Logic
-  document.getElementById('btnEquipNoobie').addEventListener('click', function() {
-    equippedTower = 'NOOBIE';
-    this.textContent = 'EQUIPPED';
-    this.classList.remove('available');
-    this.classList.add('equipped');
-    document.getElementById('cardNoobie').classList.add('active');
+    if (previousMenu === 'INTERMISSION') document.getElementById('intermissionMenu').classList.remove('hidden');
+    else document.getElementById('startMenu').classList.remove('hidden');
   });
 
   // Start Game
   document.getElementById('btnStart').addEventListener('click', () => {
     initAudio(); state = 'PLAYING';
     document.getElementById('startMenu').classList.add('hidden'); 
+    document.getElementById('inventoryMenu').classList.add('hidden');
     document.getElementById('storeMenu').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
     
@@ -563,5 +752,7 @@
     if(canvas.requestPointerLock) canvas.requestPointerLock();
   });
 
+  // Initialize UI on load
+  updateProfileUI();
   requestAnimationFrame(loop);
 })();
